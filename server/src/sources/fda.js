@@ -1,6 +1,6 @@
 // U.S. FDA "Recalls, Market Withdrawals & Safety Alerts" RSS feed (food, drugs, cosmetics, pet food, devices).
 const { XMLParser } = require('fast-xml-parser');
-const { fetchText, stripHtml, scrapePage, extractBarcodes } = require('../http');
+const { fetchText, stripHtml, scrapePage, extractBarcodes, extractBestBefore } = require('../http');
 
 const FEED = 'https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/recalls/rss.xml';
 
@@ -35,7 +35,10 @@ async function enrich(r) {
   const page = await scrapePage(r.url);
   if (page.imageUrl) r.imageUrl = page.imageUrl;
   if (!r.description && page.description) r.description = page.description;
-  r.barcodes = extractBarcodes(stripHtml(page.html));
+  const pageText = stripHtml(page.html);
+  r.barcodes = extractBarcodes(pageText);
+  r.bestBefore = extractBestBefore(pageText, true);
+  r.enriched = 2;
   return r;
 }
 

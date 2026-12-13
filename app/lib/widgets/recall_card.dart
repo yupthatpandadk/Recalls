@@ -73,6 +73,19 @@ class RecallCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(recall.description, maxLines: 3, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                   ],
+                  if (recall.bestBefore.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Icon(Icons.event, size: 16, color: theme.colorScheme.primary),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Bedst før ${recall.bestBefore.take(3).join(', ')}${recall.bestBefore.length > 3 ? ' …' : ''}',
+                          style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.primary),
+                        ),
+                      ),
+                    ]),
+                  ],
                   const SizedBox(height: 8),
                   Text(recall.sourceName, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.outline)),
                 ],

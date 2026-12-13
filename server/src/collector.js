@@ -19,7 +19,7 @@ async function runSource(src, store) {
 
   // Only new recalls need their web page read (for image / full text).
   if (src.enrich) {
-    const fresh = list.filter(r => !store.has(r.id) || !store.get(r.id).imageUrl);
+    const fresh = list.filter(r => !store.has(r.id) || !store.get(r.id).imageUrl || (store.get(r.id).enriched || 0) < 2);
     await mapLimit(fresh.slice(0, 40), 3, r => src.enrich(r).catch(e => console.warn(`[${src.id}] enrich ${r.url}: ${e.message}`)));
   }
 

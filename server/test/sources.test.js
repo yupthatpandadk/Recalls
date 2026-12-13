@@ -152,3 +152,22 @@ test('search with several comma words', () => {
   ]);
   assert.deepEqual(s.query({ q: 'lidl, ikea' }).map(r => r.id), ['2', '1']);
 });
+
+test('best-before dates and sections', () => {
+  const { extractBestBefore, sectionsFromHtml, datesIn } = require('../src/http');
+  assert.deepEqual(extractBestBefore('Pama grødris\nNettovægt 450 g\nBedst før dato: 14-03-2028'), ['14/03/2028']);
+  assert.deepEqual(extractBestBefore('Mindst holdbar til 1.2.28 og 03.02.2028. Batch 123'), ['01/02/2028', '03/02/2028']);
+  assert.deepEqual(extractBestBefore('Sidste anvendelsesdato: 5. januar 2027'), ['05/01/2027']);
+  assert.deepEqual(extractBestBefore('Best By 03/14/2028', true), ['14/03/2028']);
+  assert.deepEqual(extractBestBefore('Bedst før ikke oplyst'), []);
+  assert.deepEqual(datesIn('2026-12-09'), ['09/12/2026']);
+  const html = `<html><main><h1>Biller i grødris</h1><figure><img src="x.jpg"></figure>
+    <h2>Hvilken fødevare tilbagekaldes</h2><p>Pama grødris</p><p>Nettovægt 450 g</p><p>Bedst før dato: 14-03-2028</p>
+    <h2>Hvor er produktet solgt</h2><p>Produktet er solgt i Rema1000, Netto, Meny og Spar butikker i hele landet.</p>
+    <h2>Hvorfor tilbagekaldes produktet</h2><p>Der er risiko for, at der kan være biller i produktet.</p>
+    <h2>Kontakt</h2><p>Ring til os</p></main></html>`;
+  const s = sectionsFromHtml(html);
+  assert.deepEqual(s.map(x => x.title), ['Hvilken fødevare tilbagekaldes', 'Hvor er produktet solgt', 'Hvorfor tilbagekaldes produktet']);
+  assert.match(s[0].text, /Nettovægt 450 g/);
+  assert.match(s[0].text, /\n/);
+});

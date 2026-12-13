@@ -2,7 +2,7 @@
 // List:   /api/download/weeklyReport/list/xml/en  -> <weeklyReport><reference/><publicationDate/><URL/></weeklyReport>
 // Detail: the <URL> of a report -> many <notifications> entries with <pictures><picture/></pictures>
 const { XMLParser } = require('fast-xml-parser');
-const { fetchText, decodeEntities, splitCodes } = require('../http');
+const { fetchText, decodeEntities, splitCodes, extractBestBefore } = require('../http');
 
 const LIST = 'https://ec.europa.eu/safety-gate-alerts/api/download/weeklyReport/list/xml/en';
 const REPORTS_TO_READ = 3; // latest weekly reports
@@ -63,6 +63,7 @@ function parseReport(xml) {
       region: /^denmark$/i.test(country) ? 'DK' : 'EU',
       country,
       barcodes: splitCodes(text(n.barcode)),
+      bestBefore: extractBestBefore(`${text(n.batchNumber)}\n${text(n.productionDates)}`),
       serious: /serious/i.test(text(n.level)),
       title,
       brand: unknown(brand) ? null : brand,
@@ -74,6 +75,7 @@ function parseReport(xml) {
         text(n.type_numberOfModel) && `Model: ${text(n.type_numberOfModel)}`,
         text(n.batchNumber) && `Batch: ${text(n.batchNumber)}`,
         text(n.barcode) && `Stregkode: ${text(n.barcode)}`,
+        text(n.productionDates) && `Datoer: ${text(n.productionDates)}`,
         country && `Anmeldt af: ${country}`,
         text(n.countryOfOrigin) && `Oprindelsesland: ${text(n.countryOfOrigin)}`
       ].filter(Boolean).join('\n'),

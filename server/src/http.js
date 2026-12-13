@@ -104,4 +104,74 @@ function splitCodes(v) {
   return String(v || '').split(/[,;\/\n]+| og | and /).map(x => x.replace(/[^0-9]/g, '')).filter(x => x.length >= 8 && x.length <= 14);
 }
 
-module.exports = { extractBarcodes, splitCodes, fetchText, fetchJson, stripHtml, decodeEntities, metaContent, scrapePage, mapLimit, isLogo, absolutize };
+const DA_MONTHS = { januar: 1, februar: 2, marts: 3, april: 4, maj: 5, juni: 6, juli: 7, august: 8, september: 9, oktober: 10, november: 11, december: 12,
+  jan: 1, feb: 2, mar: 3, apr: 4, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, okt: 10, nov: 11, dec: 12,
+  january: 1, february: 2, march: 3, may: 5, june: 6, july: 7, october: 10 };
+
+function fmt(d, m, y) {
+  d = +d; m = +m; y = +y;
+  if (y < 100) y += 2000;
+  if (!(d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 2000 && y <= 2100)) return null;
+  return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+}
+
+/** All dates in a piece of text, as dd/mm/yyyy (US mm/dd/yyyy when `us` is true). */
+function datesIn(text, us = false) {
+  const out = [];
+  const s = String(text || '');
+  for (const m of s.matchAll(/\b(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{4}|\d{2})\b/g)) {
+    const v = us ? fmt(m[2], m[1], m[3]) : fmt(m[1], m[2], m[3]);
+    if (v) out.push(v);
+  }
+  for (const m of s.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) {
+    const v = fmt(m[3], m[2], m[1]);
+    if (v) out.push(v);
+  }
+  for (const m of s.matchAll(/\b(\d{1,2})\.?\s+([a-zæøå]+)\.?\s+(\d{4})\b/gi)) {
+    const mo = DA_MONTHS[m[2].toLowerCase()];
+    const v = mo && fmt(m[1], mo, m[3]);
+    if (v) out.push(v);
+  }
+  for (const m of s.matchAll(/\b([a-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})\b/gi)) { // "March 14, 2028"
+    const mo = DA_MONTHS[m[1].toLowerCase()];
+    const v = mo && fmt(m[2], mo, m[3]);
+    if (v) out.push(v);
+  }
+  return out;
+}
+
+const BB_LABEL = /(bedst\s*før|mindst\s+holdbar|sidste\s+anvendelses?dato|holdbarhedsdato|anvendes\s+inden|best\s*before|best\s*by|use\s*by|BBD|expiration|exp\.?\s*date|sell\s*by)/gi;
+
+/** Best-before / use-by dates mentioned after a label, as dd/mm/yyyy, unique and in order. */
+function extractBestBefore(text, us = false) {
+  const s = String(text || '');
+  const out = [];
+  for (const m of s.matchAll(BB_LABEL)) {
+    // read until the next label or at most 160 characters
+    let window = s.slice(m.index + m[0].length, m.index + m[0].length + 160);
+    const next = window.search(/\n\s*\n|batch|lot\b|parti|stregkode|EAN|nettovægt|net\s*w/i);
+    if (next > 0) window = window.slice(0, next);
+    for (const d of datesIn(window, us)) if (!out.includes(d)) out.push(d);
+  }
+  return out.slice(0, 12);
+}
+
+/** Splits an article into [{title, text}] by its h2/h3 headings. */
+function sectionsFromHtml(html, skip = /kontakt|relaterede|del\s+siden|læs\s+også|nyhedsbrev|abonn|cookie|footer|menu/i) {
+  const main = html.match(/<main[\s\S]*?<\/main>/i)?.[0] || html.match(/<article[\s\S]*?<\/article>/i)?.[0] || '';
+  const cleaned = main.replace(/<(script|style|nav|form|aside|figure)[\s\S]*?<\/\1>/gi, '');
+  const parts = cleaned.split(/<h[23][^>]*>/i).slice(1);
+  const out = [];
+  for (const part of parts) {
+    const end = part.search(/<\/h[23]>/i);
+    if (end < 0) continue;
+    const title = stripHtml(part.slice(0, end));
+    const text = stripHtml(part.slice(end).replace(/<\/h[23]>/i, ''));
+    if (!title || !text || skip.test(title) || text.length < 2) continue;
+    out.push({ title, text: text.slice(0, 1500) });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+module.exports = { datesIn, extractBestBefore, sectionsFromHtml, extractBarcodes, splitCodes, fetchText, fetchJson, stripHtml, decodeEntities, metaContent, scrapePage, mapLimit, isLogo, absolutize };

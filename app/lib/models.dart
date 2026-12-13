@@ -17,6 +17,9 @@ class Recall {
   final DateTime publishedAt;
   final String category;
   final List<String> barcodes;
+  final List<String> bestBefore;
+  final List<RecallSection> sections;
+  final String? soldAt;
   final bool serious;
   final DateTime? firstSeenAt;
   final Map<String, dynamic> raw;
@@ -38,6 +41,9 @@ class Recall {
     required this.publishedAt,
     required this.category,
     this.barcodes = const [],
+    this.bestBefore = const [],
+    this.sections = const [],
+    this.soldAt,
     this.serious = false,
     this.firstSeenAt,
     this.raw = const {},
@@ -74,11 +80,26 @@ class Recall {
       publishedAt: DateTime.tryParse(j['publishedAt']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
       category: _str(j['category']) ?? 'other',
       barcodes: (j['barcodes'] is List) ? (j['barcodes'] as List).map((e) => e.toString()).toList() : const [],
+      bestBefore: (j['bestBefore'] is List) ? (j['bestBefore'] as List).map((e) => e.toString()).toList() : const [],
+      sections: (j['sections'] is List)
+          ? (j['sections'] as List)
+              .whereType<Map>()
+              .map((e) => RecallSection(e['title']?.toString() ?? '', e['text']?.toString() ?? ''))
+              .where((e) => e.title.isNotEmpty && e.text.isNotEmpty)
+              .toList()
+          : const [],
+      soldAt: _str(j['soldAt']),
       serious: j['serious'] == true,
       firstSeenAt: DateTime.tryParse(j['firstSeenAt']?.toString() ?? '')?.toLocal(),
       raw: j,
     );
   }
+}
+
+class RecallSection {
+  final String title;
+  final String text;
+  const RecallSection(this.title, this.text);
 }
 
 class Category {

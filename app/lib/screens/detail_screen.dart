@@ -171,9 +171,38 @@ class _DetailScreenState extends State<DetailScreen> {
                       ]),
                     ),
                   ],
-                  if (r.description.isNotEmpty) ...[
+                  if (r.bestBefore.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Icon(Icons.event, color: theme.colorScheme.onPrimaryContainer),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('Bedst før', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onPrimaryContainer)),
+                            const SizedBox(height: 2),
+                            SelectableText(r.bestBefore.join('\n'),
+                                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: theme.colorScheme.onPrimaryContainer)),
+                          ]),
+                        ),
+                      ]),
+                    ),
+                  ],
+                  if (r.description.isNotEmpty && r.sections.isEmpty) ...[
                     const SizedBox(height: 16),
                     SelectableText(r.description, style: theme.textTheme.bodyLarge),
+                  ],
+                  for (final sec in r.sections) ...[
+                    const SizedBox(height: 20),
+                    Text(sec.title, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    SelectableText(sec.text, style: theme.textTheme.bodyLarge?.copyWith(height: 1.4)),
                   ],
                   if (r.barcodes.isNotEmpty) ...[
                     const SizedBox(height: 16),
@@ -183,7 +212,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       Expanded(child: SelectableText('Stregkode: ${r.barcodes.join(', ')}')),
                     ]),
                   ],
-                  if (r.details != null && r.details != r.description) ...[
+                  if (r.sections.isEmpty && r.details != null && r.details != r.description) ...[
                     const SizedBox(height: 20),
                     Text('Detaljer', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 8),
