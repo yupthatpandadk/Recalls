@@ -81,6 +81,9 @@ perms = [
 block = "".join(f'    <uses-permission android:name="{p}"/>\n' for p in perms if p not in m)
 m = re.sub(r"(<manifest[^>]*>\n?)", lambda mm: mm.group(1) + block, m, count=1)
 m = re.sub(r'android:label="[^"]*"', 'android:label="Recalls"', m, count=1)
+# The server may run on plain http (IP:port on a hosting panel)
+if "usesCleartextTraffic" not in m:
+    m = m.replace("<application", '<application\n        android:usesCleartextTraffic="true"', 1)
 # Let url_launcher open https links on Android 11+
 view_intent = '''        <intent>
             <action android:name="android.intent.action.VIEW"/>

@@ -61,7 +61,7 @@ jobs:
         run: |
           flutter build apk --release \
             --build-number=${{ github.run_number }} \
-            --dart-define=SERVER_URL=${{ vars.SERVER_URL }} 2>&1 | tee -a ../build.log
+            --dart-define=SERVER_URL=${{ vars.SERVER_URL || 'http://195.201.104.234:26119' }} 2>&1 | tee -a ../build.log
           exit ${PIPESTATUS[0]}
 
       - name: Rename APK
