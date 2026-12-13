@@ -1,0 +1,122 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fvst = require('../src/sources/fvst');
+const sg = require('../src/sources/safetygate');
+const cpsc = require('../src/sources/cpsc');
+const fda = require('../src/sources/fda');
+const { categorize } = require('../src/categories');
+const { Store } = require('../src/store');
+const os = require('os');
+const path = require('path');
+
+test('Fødevarestyrelsen RSS', () => {
+  const xml = `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>Tilbagekaldte</title>
+  <item><title>Listeria i laksefrikadeller</title>
+  <link>https://www.foedevarestyrelsen.dk/nyheder/tilbagekaldte-produkter/2026/dec/listeria-i-laksefrikadeller</link>
+  <description>Virksomheden tilbagekalder laksefrikadeller, da der er fundet listeria..</description>
+  <pubDate>Wed, 09 Dec 2026 10:52:06 GMT</pubDate><guid>x</guid></item>
+  <item><title>Salmonella i hundefoder</title><link>https://www.foedevarestyrelsen.dk/nyheder/tilbagekaldte-produkter/2026/dec/hundefoder</link>
+  <description>Hundefoder kaldes tilbage..</description><pubDate>Tue, 01 Dec 2026 10:12:45 GMT</pubDate></item>
+  </channel></rss>`;
+  const items = fvst.parse(xml);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].id, 'fvst:listeria-i-laksefrikadeller');
+  assert.equal(items[0].region, 'DK');
+  assert.equal(items[0].publishedAt, '2026-12-09T10:52:06.000Z');
+  assert.ok(items[0].description.endsWith('…'));
+  assert.equal(categorize(items[0], 'food'), 'food');
+  assert.equal(categorize(items[1], 'food'), 'pets');
+});
+
+test('FVST article text and og:image', () => {
+  const html = '<html><main><h1>Listeria</h1><p>Produkt: Laksefrikadeller 400 g.</p><p>Bedst før 12.12.2026.</p></main></html>';
+  assert.match(fvst.articleText(html), /Bedst før/);
+});
+
+test('Safety Gate list + report', () => {
+  const list = `<Safety-Gate><weeklyReport><report_language>en</report_language><reference>Report-2026-49</reference>
+    <publicationDate>11/12/2026</publicationDate><year>2026</year><month>12</month><day>11</day><week>49</week>
+    <URL>https://ec.europa.eu/safety-gate-alerts/api/download/weeklyReport/detail/xml/10000335?language=en&amp;search=WEB_REPORT%7C:%7C10000335,</URL></weeklyReport></Safety-Gate>`;
+  const reps = sg.parseList(list);
+  assert.equal(reps.length, 1);
+  assert.ok(reps[0].url.includes('&search='));
+
+  const report = `<Safety-Gate xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><report_date>11/12/2026</report_date>
+   <notifications xsi:type="x"><order>1</order><caseNumber>SR/03572/26</caseNumber><publicationDate>09-12-2026</publicationDate>
+   <reference><![CDATA[https://ec.europa.eu/safety-gate-alerts/screen/webReport/alertDetail/10120000]]></reference>
+   <category>Toys</category><product>Sand-filled toy</product><brand>Trendhaus</brand><name>Carrot</name>
+   <type_numberOfModel>967176</type_numberOfModel><batchNumber xsi:nil="true"/><barcode>4032722967176</barcode>
+   <riskType>Chemical</riskType><danger>The sand contains asbestos.</danger><measures>Recall from end users</measures>
+   <URLrecall xsi:nil="true"/><description>Stretching toy shaped like a carrot.</description><notifyingCountry>Germany</notifyingCountry>
+   <countryOfOrigin>China</countryOfOrigin><type>Consumer</type><level>Serious risk</level>
+   <pictures><picture>https://ec.europa.eu/safety-gate-alerts/public/api/notification/image/11247355</picture>
+   <picture>https://ec.europa.eu/safety-gate-alerts/public/api/notification/image/11247356</picture></pictures></notifications>
+   <notifications><caseNumber>A12/00001/26</caseNumber><publicationDate>09-12-2026</publicationDate><category>Motor vehicles</category>
+   <product>Passenger car</product><brand>Volkswagen</brand><name>ID. Buzz</name><pictures><picture>https://ec.europa.eu/x/1</picture></pictures></notifications>
+   </Safety-Gate>`;
+  const items = sg.parseReport(report);
+  assert.equal(items.length, 2);
+  const a = items[0];
+  assert.equal(a.id, 'eu:SR-03572-26');
+  assert.equal(a.title, 'Sand-filled toy: Trendhaus Carrot');
+  assert.equal(a.imageUrl, 'https://ec.europa.eu/safety-gate-alerts/public/api/notification/image/11247355');
+  assert.equal(a.images.length, 2);
+  assert.equal(a.publishedAt, '2026-12-09T12:00:00.000Z');
+  assert.match(a.description, /asbestos/);
+  assert.ok(!a.details.includes('Batch'));
+  assert.equal(categorize(a), 'children');
+  assert.equal(categorize(items[1]), 'vehicles');
+});
+
+test('CPSC JSON', () => {
+  const items = cpsc.parse([{ RecallID: 1, RecallNumber: '27001', RecallDate: '2026-12-04T00:00:00', Title: 'Acme Space Heaters Recalled Due to Fire Hazard',
+    Description: 'This recall involves Acme space heaters.', URL: 'https://www.cpsc.gov/Recalls/2027/acme',
+    Images: [{ URL: 'https://www.cpsc.gov/s3fs-public/heater.jpg' }], Hazards: [{ Name: 'Fire hazard' }],
+    Products: [{ Name: 'Acme Space Heater', Type: 'Heaters' }], Manufacturers: [{ Name: 'Acme' }], Remedies: [{ Name: 'Refund' }] }]);
+  assert.equal(items[0].id, 'cpsc:27001');
+  assert.equal(items[0].imageUrl, 'https://www.cpsc.gov/s3fs-public/heater.jpg');
+  assert.equal(items[0].hazard, 'Fire hazard');
+  assert.ok(['electronics', 'home'].includes(categorize(items[0])));
+});
+
+test('FDA RSS', () => {
+  const xml = `<rss><channel><item><title>Frankie's Organic Issues Allergy Alert on Undeclared Milk in Vegan Cheddar</title>
+   <link>https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts/frankies-organic-issues-allergy-alert</link>
+   <description>Frankie's Organic is recalling vegan cheddar because it may contain undeclared milk.</description>
+   <pubDate>Sun, 09 Aug 2026 00:00:00 EST</pubDate></item>
+   <item><title>Par Pharmaceutical Recalls One Lot of Treprostinil Injection</title><link>https://www.fda.gov/safety/x/par</link>
+   <description>Lack of sterility assurance.</description><pubDate>Mon, 10 Aug 2026 00:00:00 EST</pubDate></item></channel></rss>`;
+  const items = fda.parse(xml);
+  assert.equal(items[0].publishedAt, '2026-08-09T05:00:00.000Z');
+  assert.equal(categorize(items[0], 'food'), 'food');
+  assert.equal(categorize(items[1], 'food'), 'health');
+});
+
+test('categorizer avoids false matches', () => {
+  assert.equal(categorize({ title: 'Company recalled carrot cake made with almonds', description: '' }, 'food'), 'food');
+});
+
+test('store query + since', () => {
+  const s = new Store(path.join(os.tmpdir(), `recalls-test-${Date.now()}.json`));
+  s.upsert([
+    { id: 'a', title: 'A', publishedAt: '2026-12-01T00:00:00Z', category: 'food', region: 'DK' },
+    { id: 'b', title: 'B', publishedAt: '2026-12-05T00:00:00Z', category: 'children', region: 'EU' }
+  ]);
+  assert.deepEqual(s.query().map(r => r.id), ['b', 'a']);
+  assert.deepEqual(s.query({ categories: ['food'] }).map(r => r.id), ['a']);
+  assert.deepEqual(s.query({ regions: ['EU'] }).map(r => r.id), ['b']);
+  assert.equal(s.query({ before: '2026-12-05T00:00:00Z' })[0].id, 'a');
+  const t = new Date().toISOString();
+  const added = s.upsert([{ id: 'c', title: 'C', publishedAt: '2026-12-06T00:00:00Z', category: 'food', region: 'US' }]);
+  assert.equal(added.length, 1);
+  assert.deepEqual(s.query({ since: new Date(Date.parse(t) - 1).toISOString() }).map(r => r.id), ['c']);
+  s.save();
+});
+
+test('store offset paging', () => {
+  const s = new Store(path.join(os.tmpdir(), `recalls-off-${Date.now()}.json`));
+  s.upsert(Array.from({ length: 5 }, (_, i) => ({ id: 'x' + i, title: 'X', publishedAt: '2026-12-09T12:00:00.000Z', category: 'toys', region: 'EU' })));
+  const a = s.query({ limit: 3 }), b = s.query({ limit: 3, offset: 3 });
+  assert.equal(a.length + b.length, 5);
+  assert.equal(new Set([...a, ...b].map(r => r.id)).size, 5);
+});

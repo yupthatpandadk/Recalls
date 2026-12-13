@@ -1,0 +1,69 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'models.dart';
+
+class ApiException implements Exception {
+  final String message;
+  ApiException(this.message);
+  @override
+  String toString() => message;
+}
+
+class Api {
+  final String baseUrl;
+  Api(this.baseUrl);
+
+  bool get configured => baseUrl.isNotEmpty;
+
+  Future<dynamic> _get(String path, [Map<String, String>? query]) async {
+    if (!configured) throw ApiException('Ingen server er sat op endnu.');
+    final uri = Uri.parse('$baseUrl$path').replace(queryParameters: (query == null || query.isEmpty) ? null : query);
+    final res = await http.get(uri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
+    if (res.statusCode != 200) throw ApiException('Serveren svarede ${res.statusCode}');
+    return jsonDecode(utf8.decode(res.bodyBytes));
+  }
+
+  Future<List<Category>> categories() async {
+    final j = await _get('/api/categories') as Map<String, dynamic>;
+    return (j['categories'] as List).map((e) => Category.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Newest first. `before` pages backwards; `since` returns only recalls the server found after that time.
+  Future<List<Recall>> recalls({
+    Iterable<String> categories = const [],
+    Iterable<String> regions = const [],
+    String? before,
+    int offset = 0,
+    String? since,
+    String? query,
+    int limit = 30,
+  }) async {
+    final q = <String, String>{'limit': '$limit'};
+    if (categories.isNotEmpty) q['category'] = categories.join(',');
+    if (regions.isNotEmpty) q['region'] = regions.join(',');
+    if (before != null) q['before'] = before;
+    if (offset > 0) q['offset'] = '$offset';
+    if (since != null) q['since'] = since;
+    if (query != null && query.trim().isNotEmpty) q['q'] = query.trim();
+    final j = await _get('/api/recalls', q) as Map<String, dynamic>;
+    return (j['items'] as List).map((e) => Recall.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Raw items (keeps firstSeenAt, which the notification check needs).
+  Future<List<Map<String, dynamic>>> newSince(String since, Iterable<String> categories, Iterable<String> regions) async {
+    final j = await _get('/api/recalls', {
+      'since': since,
+      'category': categories.join(','),
+      'region': regions.join(','),
+      'limit': '50',
+    }) as Map<String, dynamic>;
+    return (j['items'] as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<Recall> recall(String id) async {
+    final j = await _get('/api/recalls/${Uri.encodeComponent(id)}') as Map<String, dynamic>;
+    return Recall.fromJson(j);
+  }
+}
