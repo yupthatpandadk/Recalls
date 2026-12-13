@@ -16,3 +16,4 @@ app/.flutter-plugins*
 app/pubspec.lock
 app/.metadata
 build.log
+/node_modules/

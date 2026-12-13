@@ -69,12 +69,14 @@ app.post('/api/refresh', async (req, res) => {
   res.json({ added: added.length, total: store.items.size });
 });
 
-if (require.main === module) {
-  app.listen(PORT, '0.0.0.0', () => {
+function start() {
+  return app.listen(PORT, '0.0.0.0', () => {
     console.log(`Recalls server on port ${PORT}, refreshing every ${INTERVAL_MIN} min`);
     refresh();
     setInterval(refresh, INTERVAL_MIN * 60000);
   });
 }
 
-module.exports = { app, store, refresh };
+if (require.main === module) start();
+
+module.exports = { app, store, refresh, start };
