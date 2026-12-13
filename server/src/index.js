@@ -46,6 +46,10 @@ app.get('/api/recalls', (req, res) => {
   res.json({ items, lastRun: store.meta.lastRun });
 });
 
+app.get('/api/barcode/:code', (req, res) => {
+  res.json({ code: req.params.code, items: store.byBarcode(req.params.code).slice(0, 20) });
+});
+
 app.get('/api/recalls/:id', (req, res) => {
   const r = store.get(req.params.id);
   if (!r) return res.status(404).json({ error: 'not found' });

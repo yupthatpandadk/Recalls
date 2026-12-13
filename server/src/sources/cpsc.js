@@ -20,6 +20,7 @@ function parse(json) {
       source: 'cpsc',
       sourceName: 'U.S. CPSC',
       region: 'US',
+      barcodes: (r.ProductUPCs || []).map(u => String(u.UPC || '').replace(/[^0-9]/g, '')).filter(x => x.length >= 8),
       country: 'USA',
       title: stripHtml(r.Title || products[0] || 'Recall'),
       brand: names(r.Manufacturers)[0] || null,

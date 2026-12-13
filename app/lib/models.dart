@@ -16,6 +16,10 @@ class Recall {
   final String url;
   final DateTime publishedAt;
   final String category;
+  final List<String> barcodes;
+  final bool serious;
+  final DateTime? firstSeenAt;
+  final Map<String, dynamic> raw;
 
   Recall({
     required this.id,
@@ -33,7 +37,13 @@ class Recall {
     required this.url,
     required this.publishedAt,
     required this.category,
+    this.barcodes = const [],
+    this.serious = false,
+    this.firstSeenAt,
+    this.raw = const {},
   });
+
+  Map<String, dynamic> toJson() => raw;
 
   static String? _str(dynamic v) {
     if (v == null) return null;
@@ -63,6 +73,10 @@ class Recall {
       url: _str(j['url']) ?? '',
       publishedAt: DateTime.tryParse(j['publishedAt']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
       category: _str(j['category']) ?? 'other',
+      barcodes: (j['barcodes'] is List) ? (j['barcodes'] as List).map((e) => e.toString()).toList() : const [],
+      serious: j['serious'] == true,
+      firstSeenAt: DateTime.tryParse(j['firstSeenAt']?.toString() ?? '')?.toLocal(),
+      raw: j,
     );
   }
 }

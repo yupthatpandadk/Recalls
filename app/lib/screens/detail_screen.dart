@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../models.dart';
+import '../saved.dart';
 import '../widgets/recall_image.dart';
 
 class DetailScreen extends StatefulWidget {
   final Recall? recall;
   final String recallId;
   final Api api;
+  final SavedRecalls? saved;
 
-  const DetailScreen({super.key, this.recall, required this.recallId, required this.api});
+  const DetailScreen({super.key, this.recall, required this.recallId, required this.api, this.saved});
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -64,6 +67,26 @@ class _DetailScreenState extends State<DetailScreen> {
           SliverAppBar(
             expandedHeight: 300,
             pinned: true,
+            actions: [
+              if (widget.saved != null)
+                ListenableBuilder(
+                  listenable: widget.saved!,
+                  builder: (_, __) {
+                    final isSaved = widget.saved!.contains(r.id);
+                    return IconButton.filledTonal(
+                      tooltip: isSaved ? 'Fjern fra gemte' : 'Gem',
+                      icon: Icon(isSaved ? Icons.bookmark : Icons.bookmark_border),
+                      onPressed: () => widget.saved!.toggle(r),
+                    );
+                  },
+                ),
+              IconButton.filledTonal(
+                tooltip: 'Del',
+                icon: const Icon(Icons.share),
+                onPressed: () => Share.share('⚠️ Tilbagekaldt: ${r.title}\n\n${r.description}\n\n${r.url}', subject: r.title),
+              ),
+              const SizedBox(width: 8),
+            ],
             flexibleSpace: FlexibleSpaceBar(
               background: Stack(
                 fit: StackFit.expand,
@@ -111,6 +134,13 @@ class _DetailScreenState extends State<DetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Wrap(spacing: 8, runSpacing: 8, children: [
+                    if (r.serious)
+                      Chip(
+                        avatar: Icon(Icons.warning_rounded, size: 18, color: theme.colorScheme.onError),
+                        label: Text('Alvorlig risiko', style: TextStyle(color: theme.colorScheme.onError, fontWeight: FontWeight.w700)),
+                        backgroundColor: theme.colorScheme.error,
+                        side: BorderSide.none,
+                      ),
                     Chip(
                       avatar: Icon(cat.iconData, size: 18, color: color),
                       label: Text(cat.name),
@@ -144,6 +174,14 @@ class _DetailScreenState extends State<DetailScreen> {
                   if (r.description.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     SelectableText(r.description, style: theme.textTheme.bodyLarge),
+                  ],
+                  if (r.barcodes.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Row(children: [
+                      const Icon(Icons.barcode_reader, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(child: SelectableText('Stregkode: ${r.barcodes.join(', ')}')),
+                    ]),
                   ],
                   if (r.details != null && r.details != r.description) ...[
                     const SizedBox(height: 20),

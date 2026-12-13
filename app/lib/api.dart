@@ -52,14 +52,18 @@ class Api {
   }
 
   /// Raw items (keeps firstSeenAt, which the notification check needs).
-  Future<List<Map<String, dynamic>>> newSince(String since, Iterable<String> categories, Iterable<String> regions) async {
-    final j = await _get('/api/recalls', {
-      'since': since,
-      'category': categories.join(','),
-      'region': regions.join(','),
-      'limit': '50',
-    }) as Map<String, dynamic>;
+  Future<List<Map<String, dynamic>>> newSince(String since, Iterable<String> categories, Iterable<String> regions, {String? query}) async {
+    final q = <String, String>{'since': since, 'limit': '50'};
+    if (categories.isNotEmpty) q['category'] = categories.join(',');
+    if (regions.isNotEmpty) q['region'] = regions.join(',');
+    if (query != null && query.isNotEmpty) q['q'] = query;
+    final j = await _get('/api/recalls', q) as Map<String, dynamic>;
     return (j['items'] as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Recall>> barcode(String code) async {
+    final j = await _get('/api/barcode/${Uri.encodeComponent(code)}') as Map<String, dynamic>;
+    return (j['items'] as List).map((e) => Recall.fromJson(e as Map<String, dynamic>)).toList();
   }
 
   Future<Recall> recall(String id) async {

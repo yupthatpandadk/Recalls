@@ -4,9 +4,12 @@ import 'package:workmanager/workmanager.dart';
 import 'api.dart';
 import 'models.dart';
 import 'notifications.dart';
+import 'saved.dart';
 import 'screens/alerts_screen.dart';
 import 'screens/detail_screen.dart';
 import 'screens/feed_screen.dart';
+import 'screens/saved_screen.dart';
+import 'screens/scan_screen.dart';
 import 'settings.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -57,12 +60,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _tab = 0;
   List<Category> _categories = defaultCategories;
   Key _feedKey = UniqueKey();
+  late final SavedRecalls _saved = SavedRecalls(widget.settings);
+  DateTime? _newSince;
+
+  Api _api() => Api(widget.settings.serverUrl);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     onNotificationTap = _openRecall;
+    // Recalls the server found after the previous visit get a "NY" badge.
+    _newSince = widget.settings.lastOpened;
+    widget.settings.setLastOpened(DateTime.now());
     _loadCategories();
     final id = widget.launchRecallId;
     if (id != null && id.isNotEmpty) {
@@ -100,7 +110,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _openRecall(String id) {
     if (id.isEmpty) return;
     navigatorKey.currentState?.push(MaterialPageRoute(
-      builder: (_) => DetailScreen(recallId: id, api: Api(widget.settings.serverUrl)),
+      builder: (_) => DetailScreen(recallId: id, api: _api(), saved: _saved),
     ));
   }
 
@@ -119,8 +129,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             key: _feedKey,
             settings: widget.settings,
             categories: _categories,
-            onOpenSettings: () => setState(() => _tab = 1),
+            onOpenSettings: () => setState(() => _tab = 3),
+            saved: _saved,
+            newSince: _newSince,
           ),
+          ScanScreen(api: _api, saved: _saved, active: _tab == 1),
+          SavedScreen(saved: _saved, api: _api),
           AlertsScreen(settings: widget.settings, categories: _categories, onServerChanged: _serverChanged),
         ],
       ),
@@ -128,8 +142,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.report_outlined), selectedIcon: Icon(Icons.report), label: 'Tilbagekaldelser'),
-          NavigationDestination(icon: Icon(Icons.notifications_outlined), selectedIcon: Icon(Icons.notifications), label: 'Notifikationer'),
+          NavigationDestination(icon: Icon(Icons.report_outlined), selectedIcon: Icon(Icons.report), label: 'Seneste'),
+          NavigationDestination(icon: Icon(Icons.qr_code_scanner), label: 'Scan'),
+          NavigationDestination(icon: Icon(Icons.bookmark_border), selectedIcon: Icon(Icons.bookmark), label: 'Gemte'),
+          NavigationDestination(icon: Icon(Icons.notifications_outlined), selectedIcon: Icon(Icons.notifications), label: 'Besked'),
         ],
       ),
     );

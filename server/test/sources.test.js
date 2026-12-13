@@ -120,3 +120,35 @@ test('store offset paging', () => {
   assert.equal(a.length + b.length, 5);
   assert.equal(new Set([...a, ...b].map(r => r.id)).size, 5);
 });
+
+test('barcodes: extraction, Safety Gate field, lookup', () => {
+  const { extractBarcodes, splitCodes } = require('../src/http');
+  assert.deepEqual(extractBarcodes('Produkt: Frikadeller. EAN-nummer: 5701234567892. Bedst før 12.12.2026'), ['5701234567892']);
+  assert.deepEqual(extractBarcodes('UPC 0 12345 67890 5'), ['012345678905']);
+  assert.deepEqual(splitCodes('4032722967176, 4032722967183'), ['4032722967176', '4032722967183']);
+  const s = new Store(path.join(os.tmpdir(), `recalls-bc-${Date.now()}.json`));
+  s.upsert([{ id: 'u', title: 'U', publishedAt: '2026-12-01T00:00:00Z', category: 'food', region: 'US', barcodes: ['012345678905'] }]);
+  assert.equal(s.byBarcode('0012345678905').length, 1, 'EAN-13 form of a UPC-A');
+  assert.equal(s.byBarcode('12345678905').length, 1);
+  assert.equal(s.byBarcode('999').length, 0);
+});
+
+test('Safety Gate notified by Denmark counts as DK, serious flag', () => {
+  const xml = `<Safety-Gate><notifications><caseNumber>SR/1/26</caseNumber><publicationDate>01-12-2026</publicationDate>
+    <category>Toys</category><product>Doll</product><notifyingCountry>Denmark</notifyingCountry><level>Serious risk</level>
+    <barcode>5712345678901</barcode></notifications></Safety-Gate>`;
+  const [r] = sg.parseReport(xml);
+  assert.equal(r.region, 'DK');
+  assert.equal(r.serious, true);
+  assert.deepEqual(r.barcodes, ['5712345678901']);
+});
+
+test('search with several comma words', () => {
+  const s = new Store(path.join(os.tmpdir(), `recalls-q-${Date.now()}.json`));
+  s.upsert([
+    { id: '1', title: 'Lidl salami', description: '', publishedAt: '2026-12-01T00:00:00Z', category: 'food', region: 'DK' },
+    { id: '2', title: 'IKEA lamp', description: '', publishedAt: '2026-12-02T00:00:00Z', category: 'home', region: 'EU' },
+    { id: '3', title: 'Other', description: '', publishedAt: '2026-12-03T00:00:00Z', category: 'home', region: 'EU' }
+  ]);
+  assert.deepEqual(s.query({ q: 'lidl, ikea' }).map(r => r.id), ['2', '1']);
+});

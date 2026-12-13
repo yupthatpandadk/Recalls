@@ -87,4 +87,21 @@ async function mapLimit(items, limit, fn) {
   return out;
 }
 
-module.exports = { fetchText, fetchJson, stripHtml, decodeEntities, metaContent, scrapePage, mapLimit, isLogo, absolutize };
+/** Finds EAN/UPC/GTIN numbers (8-14 digits) in free text. */
+function extractBarcodes(text) {
+  const out = new Set();
+  const s = String(text || '');
+  const re = /(?:EAN|GTIN|UPC|stregkode|barcode|varenummer)[^0-9]{0,25}((?:\d[\s-]?){7,13}\d)/gi;
+  let m;
+  while ((m = re.exec(s))) {
+    const code = m[1].replace(/[\s-]/g, '');
+    if (code.length >= 8 && code.length <= 14) out.add(code);
+  }
+  return [...out];
+}
+
+function splitCodes(v) {
+  return String(v || '').split(/[,;\/\n]+| og | and /).map(x => x.replace(/[^0-9]/g, '')).filter(x => x.length >= 8 && x.length <= 14);
+}
+
+module.exports = { extractBarcodes, splitCodes, fetchText, fetchJson, stripHtml, decodeEntities, metaContent, scrapePage, mapLimit, isLogo, absolutize };

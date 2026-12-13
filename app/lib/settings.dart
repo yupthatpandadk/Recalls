@@ -35,6 +35,21 @@ class Settings {
   Set<String> get feedRegions => (prefs.getStringList(_kFeedRegions) ?? const ['DK', 'EU', 'US']).toSet();
   Future<void> setFeedRegions(Set<String> v) => prefs.setStringList(_kFeedRegions, v.toList());
 
+  static const _kWatch = 'watch_words';
+  static const _kSaved = 'saved_recalls';
+  static const _kLastOpened = 'last_opened';
+
+  /// Brands, stores or products to always get notified about.
+  List<String> get watchWords => prefs.getStringList(_kWatch) ?? const [];
+  Future<void> setWatchWords(List<String> v) => prefs.setStringList(_kWatch, v);
+
+  /// Saved recalls as JSON strings (works offline).
+  List<String> get savedJson => prefs.getStringList(_kSaved) ?? const [];
+  Future<void> setSavedJson(List<String> v) => prefs.setStringList(_kSaved, v);
+
+  DateTime? get lastOpened => DateTime.tryParse(prefs.getString(_kLastOpened) ?? '');
+  Future<void> setLastOpened(DateTime v) => prefs.setString(_kLastOpened, v.toIso8601String());
+
   /// ISO time of the newest recall we have already notified about (server clock).
   String? get lastCheck => prefs.getString(_kLastCheck);
   Future<void> setLastCheck(String v) => prefs.setString(_kLastCheck, v);

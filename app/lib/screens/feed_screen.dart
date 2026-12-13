@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../models.dart';
+import '../saved.dart';
 import '../settings.dart';
 import '../widgets/recall_card.dart';
 import 'detail_screen.dart';
@@ -12,7 +13,9 @@ class FeedScreen extends StatefulWidget {
   final Settings settings;
   final List<Category> categories;
   final VoidCallback onOpenSettings;
-  const FeedScreen({super.key, required this.settings, required this.categories, required this.onOpenSettings});
+  final SavedRecalls saved;
+  final DateTime? newSince;
+  const FeedScreen({super.key, required this.settings, required this.categories, required this.onOpenSettings, required this.saved, this.newSince});
 
   @override
   State<FeedScreen> createState() => FeedScreenState();
@@ -98,7 +101,7 @@ class FeedScreenState extends State<FeedScreen> {
   }
 
   void _open(Recall r) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailScreen(recall: r, recallId: r.id, api: _api)));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailScreen(recall: r, recallId: r.id, api: _api, saved: widget.saved)));
   }
 
   @override
@@ -240,7 +243,9 @@ class FeedScreenState extends State<FeedScreen> {
                     );
                   }
                   final r = _items[i];
-                  return RecallCard(recall: r, onTap: () => _open(r));
+                  final since = widget.newSince;
+                  final isNew = since != null && r.firstSeenAt != null && r.firstSeenAt!.isAfter(since);
+                  return RecallCard(recall: r, isNew: isNew, onTap: () => _open(r));
                 },
               ),
           ],

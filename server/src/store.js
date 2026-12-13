@@ -26,7 +26,8 @@ class Store {
     for (const r of list) {
       const old = this.items.get(r.id);
       if (old) {
-        this.items.set(r.id, { ...old, ...r, imageUrl: r.imageUrl || old.imageUrl, details: r.details || old.details, firstSeenAt: old.firstSeenAt });
+        this.items.set(r.id, { ...old, ...r, imageUrl: r.imageUrl || old.imageUrl, details: r.details || old.details,
+          barcodes: (r.barcodes && r.barcodes.length) ? r.barcodes : old.barcodes, firstSeenAt: old.firstSeenAt });
       } else {
         const item = { ...r, firstSeenAt: now };
         this.items.set(r.id, item);
@@ -54,12 +55,26 @@ class Store {
     if (f.since) list = list.filter(r => r.firstSeenAt > f.since);
     if (f.q) {
       const q = f.q.toLowerCase();
-      list = list.filter(r => `${r.title} ${r.description} ${r.brand || ''}`.toLowerCase().includes(q));
+      const words = q.split(/\s*,\s*/).filter(Boolean); // comma = any of these words
+      list = list.filter(r => {
+        const hay = `${r.title} ${r.description} ${r.brand || ''} ${r.details || ''}`.toLowerCase();
+        return words.some(w => hay.includes(w));
+      });
     }
     list.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.id.localeCompare(b.id));
     if (f.before) list = list.filter(r => r.publishedAt < f.before);
     const offset = Math.max(Number(f.offset) || 0, 0);
     return list.slice(offset, offset + Math.min(Math.max(f.limit || 30, 1), 200));
+  }
+
+  /** Recalls with this barcode. Matches EAN-13 and UPC-A (12 digits) against each other. */
+  byBarcode(code) {
+    const c = String(code || '').replace(/[^0-9]/g, '');
+    if (c.length < 8) return [];
+    const variants = new Set([c, c.replace(/^0+/, ''), c.padStart(13, '0'), c.padStart(12, '0')]);
+    return [...this.items.values()]
+      .filter(r => (r.barcodes || []).some(b => variants.has(b) || variants.has(b.replace(/^0+/, '')) || variants.has(b.padStart(13, '0'))))
+      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   }
 
   save() {

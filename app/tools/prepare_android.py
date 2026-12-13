@@ -77,6 +77,7 @@ perms = [
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.CAMERA",
 ]
 block = "".join(f'    <uses-permission android:name="{p}"/>\n' for p in perms if p not in m)
 m = re.sub(r"(<manifest[^>]*>\n?)", lambda mm: mm.group(1) + block, m, count=1)

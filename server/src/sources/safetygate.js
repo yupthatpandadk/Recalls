@@ -2,7 +2,7 @@
 // List:   /api/download/weeklyReport/list/xml/en  -> <weeklyReport><reference/><publicationDate/><URL/></weeklyReport>
 // Detail: the <URL> of a report -> many <notifications> entries with <pictures><picture/></pictures>
 const { XMLParser } = require('fast-xml-parser');
-const { fetchText, decodeEntities } = require('../http');
+const { fetchText, decodeEntities, splitCodes } = require('../http');
 
 const LIST = 'https://ec.europa.eu/safety-gate-alerts/api/download/weeklyReport/list/xml/en';
 const REPORTS_TO_READ = 3; // latest weekly reports
@@ -60,8 +60,10 @@ function parseReport(xml) {
       id: 'eu:' + caseNumber.replace(/[^A-Za-z0-9]+/g, '-'),
       source: 'safetygate',
       sourceName: 'EU Safety Gate',
-      region: 'EU',
+      region: /^denmark$/i.test(country) ? 'DK' : 'EU',
       country,
+      barcodes: splitCodes(text(n.barcode)),
+      serious: /serious/i.test(text(n.level)),
       title,
       brand: unknown(brand) ? null : brand,
       description: [desc, danger].filter(Boolean).join('\n\n'),

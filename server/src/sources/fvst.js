@@ -1,6 +1,6 @@
 // Fødevarestyrelsen (Danish Veterinary and Food Administration): "Tilbagekaldte fødevarer" RSS feed.
 const { XMLParser } = require('fast-xml-parser');
-const { fetchText, stripHtml, scrapePage } = require('../http');
+const { fetchText, stripHtml, scrapePage, extractBarcodes } = require('../http');
 
 const FEED = 'https://foedevarestyrelsen.dk/handlers/DynamicRss.ashx?id=8c2cdc12-6a58-43d1-8b4e-97aa96dedd0c';
 
@@ -44,7 +44,10 @@ async function enrich(r) {
   const page = await scrapePage(r.url);
   if (page.imageUrl) r.imageUrl = page.imageUrl;
   const body = articleText(page.html);
-  if (body) r.details = body;
+  if (body) {
+    r.details = body;
+    r.barcodes = extractBarcodes(body);
+  }
   if (page.description && (!r.description || r.description.endsWith('…'))) r.description = page.description;
   return r;
 }

@@ -20,6 +20,27 @@ class _AlertsScreenState extends State<AlertsScreen> {
   late Set<String> _cats = s.notifyCategories;
   late Set<String> _regions = s.notifyRegions;
   late bool _on = s.notificationsOn;
+  late List<String> _words = List.of(s.watchWords);
+  final _wordCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _wordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addWord() async {
+    final w = _wordCtrl.text.trim();
+    if (w.length < 2 || _words.any((e) => e.toLowerCase() == w.toLowerCase())) return;
+    setState(() => _words = [..._words, w]);
+    _wordCtrl.clear();
+    await s.setWatchWords(_words);
+  }
+
+  Future<void> _removeWord(String w) async {
+    setState(() => _words = _words.where((e) => e != w).toList());
+    await s.setWatchWords(_words);
+  }
 
   Future<void> _setOn(bool v) async {
     if (v) {
@@ -137,14 +158,39 @@ class _AlertsScreenState extends State<AlertsScreen> {
             ]),
           ),
           const Divider(),
+          _header(theme, 'Overvågede ord', 'Få altid besked, når et mærke, en butik eller et produkt nævnes, uanset kategori'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: TextField(
+              controller: _wordCtrl,
+              enabled: _on,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'Fx Lidl, IKEA, Arla, babymos',
+                border: const OutlineInputBorder(),
+                isDense: true,
+                suffixIcon: IconButton(icon: const Icon(Icons.add), onPressed: _on ? _addWord : null),
+              ),
+              onSubmitted: (_) => _addWord(),
+            ),
+          ),
+          if (_words.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(spacing: 8, runSpacing: 4, children: [
+                for (final w in _words) InputChip(label: Text(w), onDeleted: () => _removeWord(w)),
+              ]),
+            ),
+          const SizedBox(height: 8),
+          const Divider(),
           _header(theme, 'Områder', 'Tilbagekaldelser fra disse myndigheder'),
           for (final e in regions.entries)
             CheckboxListTile(
               enabled: _on,
               title: Text(e.value),
               subtitle: Text(switch (e.key) {
-                'DK' => 'Fødevarestyrelsen',
-                'EU' => 'EU Safety Gate (inkl. danske anmeldelser)',
+                'DK' => 'Fødevarestyrelsen + danske anmeldelser i EU Safety Gate',
+                'EU' => 'EU Safety Gate, øvrige EU-lande',
                 _ => 'CPSC og FDA',
               }),
               value: _regions.contains(e.key),

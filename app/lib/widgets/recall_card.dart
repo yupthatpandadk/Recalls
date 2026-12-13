@@ -6,7 +6,15 @@ import 'recall_image.dart';
 class RecallCard extends StatelessWidget {
   final Recall recall;
   final VoidCallback onTap;
-  const RecallCard({super.key, required this.recall, required this.onTap});
+  final bool isNew;
+  const RecallCard({super.key, required this.recall, required this.onTap, this.isNew = false});
+
+  Widget _badge(String text, Color bg, Color fg) => Container(
+        margin: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+        child: Text(text, style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -23,10 +31,20 @@ class RecallCard extends StatelessWidget {
           children: [
             AspectRatio(
               aspectRatio: 16 / 9,
-              child: Hero(
-                tag: 'img-${recall.id}',
-                child: RecallImage(url: recall.imageUrl, category: recall.category),
-              ),
+              child: Stack(fit: StackFit.expand, children: [
+                Hero(
+                  tag: 'img-${recall.id}',
+                  child: RecallImage(url: recall.imageUrl, category: recall.category),
+                ),
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Row(children: [
+                    if (isNew) _badge('NY', theme.colorScheme.primary, theme.colorScheme.onPrimary),
+                    if (recall.serious) _badge('ALVORLIG RISIKO', theme.colorScheme.error, theme.colorScheme.onError),
+                  ]),
+                ),
+              ]),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),

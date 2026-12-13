@@ -1,7 +1,7 @@
 name: recalls
 description: Tilbagekaldte produkter fra Danmark, EU og USA med notifikationer pr. kategori.
 publish_to: 'none'
-version: 1.0.1+1 # build number comes from GitHub run number
+version: 1.1.0+1 # build number comes from GitHub run number
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -15,6 +15,9 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   workmanager: '>=0.6.0 <1.0.0'
   url_launcher: ^6.3.0
+  mobile_scanner: '>=6.0.0 <8.0.0'
+  share_plus: ^10.1.0
+  path_provider: ^2.1.4
 
 dev_dependencies:
   flutter_test:
