@@ -27,7 +27,8 @@ class Store {
       const old = this.items.get(r.id);
       if (old) {
         this.items.set(r.id, { ...old, ...r, imageUrl: r.imageUrl || old.imageUrl, details: r.details || old.details,
-          barcodes: (r.barcodes && r.barcodes.length) ? r.barcodes : old.barcodes, firstSeenAt: old.firstSeenAt });
+          barcodes: (r.barcodes && r.barcodes.length) ? r.barcodes : old.barcodes,
+          facts: r.facts || old.facts, sections: r.sections || old.sections, bestBefore: (r.bestBefore && r.bestBefore.length) ? r.bestBefore : old.bestBefore, firstSeenAt: old.firstSeenAt });
       } else {
         const item = { ...r, firstSeenAt: now };
         this.items.set(r.id, item);
@@ -72,8 +73,12 @@ class Store {
     const c = String(code || '').replace(/[^0-9]/g, '');
     if (c.length < 8) return [];
     const variants = new Set([c, c.replace(/^0+/, ''), c.padStart(13, '0'), c.padStart(12, '0')]);
+    const short = c.replace(/^0+/, '');
     return [...this.items.values()]
-      .filter(r => (r.barcodes || []).some(b => variants.has(b) || variants.has(b.replace(/^0+/, '')) || variants.has(b.padStart(13, '0'))))
+      .filter(r => (r.barcodes || []).some(b => {
+        const s = String(b);
+        return variants.has(s) || variants.has(s.replace(/^0+/, '')) || variants.has(s.padStart(13, '0'));
+      }) || `${r.details || ''} ${r.description || ''}`.replace(/[\s-]/g, '').includes(short))
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   }
 

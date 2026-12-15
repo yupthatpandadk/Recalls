@@ -21,7 +21,8 @@ class Api {
     if (!configured) throw ApiException('Ingen server er sat op endnu.');
     final uri = Uri.parse('$baseUrl$path').replace(queryParameters: (query == null || query.isEmpty) ? null : query);
     final res = await http.get(uri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
-    if (res.statusCode != 200) throw ApiException('Serveren svarede ${res.statusCode}');
+    if (res.statusCode == 404) throw ApiException('404');
+    if (res.statusCode != 200) throw ApiException('Serverfejl ${res.statusCode}. Prøv igen om lidt.');
     return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
@@ -61,9 +62,16 @@ class Api {
     return (j['items'] as List).cast<Map<String, dynamic>>();
   }
 
+  /// Recalls with this barcode. Falls back to a text search if the server is an older version.
   Future<List<Recall>> barcode(String code) async {
-    final j = await _get('/api/barcode/${Uri.encodeComponent(code)}') as Map<String, dynamic>;
-    return (j['items'] as List).map((e) => Recall.fromJson(e as Map<String, dynamic>)).toList();
+    try {
+      final j = await _get('/api/barcode/${Uri.encodeComponent(code)}') as Map<String, dynamic>;
+      return (j['items'] as List).map((e) => Recall.fromJson(e as Map<String, dynamic>)).toList();
+    } on ApiException catch (e) {
+      if (e.message != '404') rethrow;
+      final all = await recalls(query: code, limit: 20);
+      return all.where((r) => r.barcodes.contains(code) || '${r.details} ${r.description}'.contains(code)).toList();
+    }
   }
 
   Future<Recall> recall(String id) async {

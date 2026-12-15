@@ -22,7 +22,8 @@ app.use((req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next(
 
 const list = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 
-app.get('/health', (req, res) => res.json({ ok: true, count: store.items.size, ...store.meta }));
+const VERSION = '1.3.0';
+app.get('/health', (req, res) => res.json({ ok: true, version: VERSION, count: store.items.size, ...store.meta }));
 
 app.get('/api/categories', (req, res) => {
   const counts = {};
@@ -47,7 +48,12 @@ app.get('/api/recalls', (req, res) => {
 });
 
 app.get('/api/barcode/:code', (req, res) => {
-  res.json({ code: req.params.code, items: store.byBarcode(req.params.code).slice(0, 20) });
+  try {
+    res.json({ code: req.params.code, items: store.byBarcode(req.params.code).slice(0, 20) });
+  } catch (e) {
+    console.error('[barcode]', e);
+    res.status(500).json({ error: e.message });
+  }
 });
 
 app.get('/api/recalls/:id', (req, res) => {

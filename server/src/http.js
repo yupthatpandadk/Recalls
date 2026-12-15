@@ -156,10 +156,51 @@ function extractBestBefore(text, us = false) {
   return out.slice(0, 12);
 }
 
+/** The article part of a page: <main>/<article>, else from the first <h1> to the footer. */
+function contentHtml(html) {
+  const m = html.match(/<main[\s\S]*?<\/main>/i)?.[0] || html.match(/<article[\s\S]*?<\/article>/i)?.[0];
+  if (m) return m;
+  const start = html.search(/<h1[\s>]/i);
+  let part = start >= 0 ? html.slice(start) : (html.match(/<body[\s\S]*$/i)?.[0] || html);
+  const end = part.search(/<footer[\s>]/i);
+  if (end > 0) part = part.slice(0, end);
+  return part;
+}
+
+const FACT_LABELS = [
+  ['Stregkode', /^(?:ean[- ]?(?:nummer|kode|stregkode)?|stregkode(?:nummer)?|gtin|upc|barcode)\b/i],
+  ['Bedst før', /^(?:bedst\s*før(?:\s*dato)?|mindst\s+holdbar\s+til|best\s*before|best\s*by)\b/i],
+  ['Sidste anvendelsesdato', /^(?:sidste\s+anvendelses?dato|anvendes\s+inden|use\s*by)\b/i],
+  ['Lot / batch', /^(?:lot(?:nummer|nr\.?)?|batch(?:nummer|nr\.?)?|partinummer|parti|chipkoder?|produktionskode|lot\s*code)\b/i],
+  ['Vægt', /^(?:nettovægt|nettoindhold|vægt|net\s*w(?:eigh)?t|indhold)\b/i],
+  ['Model', /^(?:model(?:nummer)?|type)\b/i],
+  ['Produktionsdato', /^(?:produktionsdato|pakkedato|pakket\s+den)\b/i],
+  ['Oprindelsesland', /^(?:oprindelsesland|country\s+of\s+origin)\b/i]
+];
+
+/** Pulls label/value lines like "Stregkode: 5701246046337" or "Nettovægt 450 g" out of text. */
+function extractFacts(text) {
+  const facts = [];
+  for (const raw of String(text || '').split(/\n+/)) {
+    const line = raw.trim();
+    if (!line || line.length > 220) continue;
+    for (const [label, re] of FACT_LABELS) {
+      const m = line.match(re);
+      if (!m) continue;
+      const value = line.slice(m[0].length).replace(/^[\s:.\-–]+/, '').trim();
+      if (!value || value.length > 180) break;
+      const old = facts.find(f => f.label === label);
+      if (old) { if (!old.value.includes(value)) old.value += ', ' + value; }
+      else facts.push({ label, value });
+      break;
+    }
+  }
+  return facts.slice(0, 10);
+}
+
 /** Splits an article into [{title, text}] by its h2/h3 headings. */
 function sectionsFromHtml(html, skip = /kontakt|relaterede|del\s+siden|læs\s+også|nyhedsbrev|abonn|cookie|footer|menu/i) {
-  const main = html.match(/<main[\s\S]*?<\/main>/i)?.[0] || html.match(/<article[\s\S]*?<\/article>/i)?.[0] || '';
-  const cleaned = main.replace(/<(script|style|nav|form|aside|figure)[\s\S]*?<\/\1>/gi, '');
+  const cleaned = contentHtml(html).replace(/<(script|style|nav|form|aside|figure)[\s\S]*?<\/\1>/gi, '');
   const parts = cleaned.split(/<h[23][^>]*>/i).slice(1);
   const out = [];
   for (const part of parts) {
@@ -174,4 +215,4 @@ function sectionsFromHtml(html, skip = /kontakt|relaterede|del\s+siden|læs\s+og
   return out;
 }
 
-module.exports = { datesIn, extractBestBefore, sectionsFromHtml, extractBarcodes, splitCodes, fetchText, fetchJson, stripHtml, decodeEntities, metaContent, scrapePage, mapLimit, isLogo, absolutize };
+module.exports = { contentHtml, extractFacts, datesIn, extractBestBefore, sectionsFromHtml, extractBarcodes, splitCodes, fetchText, fetchJson, stripHtml, decodeEntities, metaContent, scrapePage, mapLimit, isLogo, absolutize };

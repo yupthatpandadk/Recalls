@@ -73,18 +73,33 @@ class RecallCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(recall.description, maxLines: 3, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                   ],
-                  if (recall.bestBefore.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Row(children: [
-                      Icon(Icons.event, size: 16, color: theme.colorScheme.primary),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Bedst før ${recall.bestBefore.take(3).join(', ')}${recall.bestBefore.length > 3 ? ' …' : ''}',
-                          style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.primary),
-                        ),
+                  if (recall.facts.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                    ]),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final f in recall.facts.take(4))
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Icon(factIcon(f.label), size: 16, color: theme.colorScheme.primary),
+                                const SizedBox(width: 6),
+                                Text('${f.label}: ', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+                                Expanded(
+                                  child: Text(f.value, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
+                                ),
+                              ]),
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 8),
                   Text(recall.sourceName, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.outline)),

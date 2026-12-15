@@ -19,6 +19,7 @@ class Recall {
   final List<String> barcodes;
   final List<String> bestBefore;
   final List<RecallSection> sections;
+  final List<RecallFact> facts;
   final String? soldAt;
   final bool serious;
   final DateTime? firstSeenAt;
@@ -43,6 +44,7 @@ class Recall {
     this.barcodes = const [],
     this.bestBefore = const [],
     this.sections = const [],
+    this.facts = const [],
     this.soldAt,
     this.serious = false,
     this.firstSeenAt,
@@ -50,6 +52,30 @@ class Recall {
   });
 
   Map<String, dynamic> toJson() => raw;
+
+  /// Product facts from the server, plus barcode / best before if the server didn't list them.
+  static List<RecallFact> _facts(Map<String, dynamic> j) {
+    final out = <RecallFact>[];
+    if (j['facts'] is List) {
+      for (final e in (j['facts'] as List).whereType<Map>()) {
+        final l = e['label']?.toString() ?? '', v = e['value']?.toString() ?? '';
+        if (l.isNotEmpty && v.isNotEmpty) out.add(RecallFact(l, v));
+      }
+    }
+    bool has(String l) => out.any((f) => f.label == l);
+    final bb = (j['bestBefore'] is List) ? (j['bestBefore'] as List).join(', ') : '';
+    if (bb.isNotEmpty && !has('Bedst før')) out.insert(0, RecallFact('Bedst før', bb));
+    final bc = (j['barcodes'] is List) ? (j['barcodes'] as List).join(', ') : '';
+    if (bc.isNotEmpty && !has('Stregkode')) out.add(RecallFact('Stregkode', bc));
+    // the most useful first
+    const order = ['Bedst før', 'Sidste anvendelsesdato', 'Stregkode', 'Lot / batch', 'Vægt', 'Model'];
+    int rank(RecallFact f) {
+      final i = order.indexOf(f.label);
+      return i < 0 ? 99 : i;
+    }
+    out.sort((a, b) => rank(a).compareTo(rank(b)));
+    return out;
+  }
 
   static String? _str(dynamic v) {
     if (v == null) return null;
@@ -89,10 +115,35 @@ class Recall {
               .toList()
           : const [],
       soldAt: _str(j['soldAt']),
+      facts: _facts(j),
       serious: j['serious'] == true,
       firstSeenAt: DateTime.tryParse(j['firstSeenAt']?.toString() ?? '')?.toLocal(),
       raw: j,
     );
+  }
+}
+
+class RecallFact {
+  final String label;
+  final String value;
+  const RecallFact(this.label, this.value);
+}
+
+IconData factIcon(String label) {
+  switch (label) {
+    case 'Bedst før':
+    case 'Sidste anvendelsesdato':
+      return Icons.event;
+    case 'Stregkode':
+      return Icons.barcode_reader;
+    case 'Lot / batch':
+      return Icons.tag;
+    case 'Vægt':
+      return Icons.scale;
+    case 'Model':
+      return Icons.inventory_2_outlined;
+    default:
+      return Icons.info_outline;
   }
 }
 

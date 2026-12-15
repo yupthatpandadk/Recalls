@@ -17,3 +17,4 @@ app/pubspec.lock
 app/.metadata
 build.log
 /node_modules/
+package-lock.json

@@ -38,8 +38,17 @@ async function enrich(r) {
   const pageText = stripHtml(page.html);
   r.barcodes = extractBarcodes(pageText);
   r.bestBefore = extractBestBefore(pageText, true);
-  r.enriched = 2;
+  r.enriched = 3;
   return r;
 }
 
-module.exports = { id: 'fda', fetchRecalls, enrich, parse };
+// FDA covers food, pet food, drugs/devices and cosmetics only.
+function category(r) {
+  const t = ` ${r.title} ${r.description} ${r.sourceCategory || ''} `.toLowerCase();
+  if (/\b(dog|cat|pet|pets|animal|kibble|feline|canine)\b/.test(t)) return 'pets';
+  if (/\b(cosmetic|shampoo|lotion|sunscreen|soap|toothpaste|mouthwash|deodorant)s?\b/.test(t)) return 'cosmetics';
+  if (/\b(tablets?|capsules?|injection|drug|pharma\w*|syringe|device|catheter|sterility|ophthalmic|eye drops?|inhaler|ointment|insulin|medical)\b/.test(t)) return 'health';
+  return 'food';
+}
+
+module.exports = { id: 'fda', category, fetchRecalls, enrich, parse };

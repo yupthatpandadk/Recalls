@@ -171,3 +171,35 @@ test('best-before dates and sections', () => {
   assert.match(s[0].text, /Nettovægt 450 g/);
   assert.match(s[0].text, /\n/);
 });
+
+test('FVST page without <main>: sections, facts, barcode, dates, category', () => {
+  const html = `<html><body><header><nav>Menu</nav></header><div class="page"><h1>Tilbagekald - Risiko for rester af rengøringsmiddel i rugbrød</h1>
+    <p>Kohberg Bakery Group A/S tilbagekalder Kohberg Smørrebrødet.</p>
+    <h2>Hvilken fødevare tilbagekaldes</h2><p>Kohberg Smørrebrødet<br>Stregkode: 5701246046337<br>Nettovægt: 600 g<br>Bedst før: 19.12.2026 og 20.12.2026<br>Chipkoder: 1912M5, 1912M8, 2012M5 og 2012M8</p>
+    <h2>Hvor er produktet solgt</h2><p>Brugsen, 365discount, SuperBrugsen, Kvickly, Meny, Spar, Løvbjerg og Superland på Fyn og i Jylland.</p>
+    <h2>Hvorfor tilbagekaldes produktet</h2><p>Der kan være rester af rengøringsmiddel i produktet.</p>
+    </div><footer>Fødevarestyrelsen</footer></body></html>`;
+  const body = fvst.articleText(html);
+  assert.ok(body, 'article text without <main>');
+  const { extractFacts, extractBarcodes, extractBestBefore, sectionsFromHtml } = require('../src/http');
+  const facts = extractFacts(body);
+  const get = l => facts.find(f => f.label === l)?.value;
+  assert.equal(get('Stregkode'), '5701246046337');
+  assert.equal(get('Vægt'), '600 g');
+  assert.match(get('Lot / batch'), /1912M5/);
+  assert.deepEqual(extractBestBefore(body), ['19/12/2026', '20/12/2026']);
+  assert.deepEqual(extractBarcodes(body), ['5701246046337']);
+  assert.equal(sectionsFromHtml(html).length, 3);
+  assert.equal(fvst.category({ title: 'Tilbagekald - Risiko for rester af rengøringsmiddel i rugbrød', description: '' }), 'food');
+  assert.equal(fvst.category({ title: 'Tilbagekald: For højt indhold af cadmium i Hakket Chili', description: '' }), 'food');
+  assert.equal(fvst.category({ title: 'Salmonella i hundefoder', description: '' }), 'pets');
+  assert.equal(fvst.category({ title: 'Melamin i kopper til børn', description: 'fødevarekontaktmateriale' }), 'home');
+  assert.equal(fda.category({ title: 'Company Recalls Ibuprofen Tablets', description: '' }), 'health');
+  assert.equal(fda.category({ title: 'Undeclared Milk in Cookies', description: '' }), 'food');
+});
+
+test('barcode lookup falls back to text', () => {
+  const s = new Store(path.join(os.tmpdir(), `recalls-bt-${Date.now()}.json`));
+  s.upsert([{ id: 'f', title: 'Rugbrød', description: '', details: 'Stregkode: 5701 2460 46337', publishedAt: '2026-12-14T00:00:00Z', category: 'food', region: 'DK' }]);
+  assert.equal(s.byBarcode('5701246046337').length, 1);
+});

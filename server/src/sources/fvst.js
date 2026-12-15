@@ -1,6 +1,6 @@
 // Fødevarestyrelsen (Danish Veterinary and Food Administration): "Tilbagekaldte fødevarer" RSS feed.
 const { XMLParser } = require('fast-xml-parser');
-const { fetchText, stripHtml, scrapePage, extractBarcodes, extractBestBefore, sectionsFromHtml } = require('../http');
+const { fetchText, stripHtml, scrapePage, extractBarcodes, extractBestBefore, sectionsFromHtml, contentHtml, extractFacts } = require('../http');
 
 const FEED = 'https://foedevarestyrelsen.dk/handlers/DynamicRss.ashx?id=8c2cdc12-6a58-43d1-8b4e-97aa96dedd0c';
 
@@ -28,9 +28,7 @@ function parse(xml) {
 
 /** Pulls the article body text from a Fødevarestyrelsen recall page. */
 function articleText(html) {
-  const main = html.match(/<main[\s\S]*?<\/main>/i)?.[0] || html.match(/<article[\s\S]*?<\/article>/i)?.[0];
-  if (!main) return null;
-  const cleaned = main.replace(/<(script|style|nav|header|footer|form)[\s\S]*?<\/\1>/gi, '');
+  const cleaned = contentHtml(html).replace(/<(script|style|nav|header|footer|form)[\s\S]*?<\/\1>/gi, '');
   const text = stripHtml(cleaned);
   return text.length > 40 ? text.slice(0, 4000) : null;
 }
@@ -48,6 +46,10 @@ async function enrich(r) {
     r.details = body;
     r.barcodes = extractBarcodes(body);
     r.bestBefore = extractBestBefore(body);
+    r.facts = extractFacts(body);
+    for (const fct of r.facts) {
+      if (fct.label === 'Stregkode') for (const c of fct.value.match(/\d{8,14}/g) || []) if (!r.barcodes.includes(c)) r.barcodes.push(c);
+    }
   }
   const sections = sectionsFromHtml(page.html);
   if (sections.length) {
@@ -57,9 +59,17 @@ async function enrich(r) {
     const why = sections.find(s => /hvorfor|årsag/i.test(s.title));
     if (why) r.hazard = why.text.split('\n')[0].slice(0, 200);
   }
-  r.enriched = 2;
+  r.enriched = 3;
   if (page.description && (!r.description || r.description.endsWith('…'))) r.description = page.description;
   return r;
 }
 
-module.exports = { id: 'fvst', fetchRecalls, enrich, parse, articleText };
+// Everything from Fødevarestyrelsen is food, unless it is animal feed or a food-contact item (cups, utensils…).
+function category(r) {
+  const t = ` ${r.title} ${r.description} `.toLowerCase();
+  if (/(hunde|katte|dyre|fugle|hest|kanin)foder|\bfoder\b|godbidder til (hund|kat)|tyggeben|kæledyr/.test(t)) return 'pets';
+  if (/fødevarekontakt|køkkenredskab|\bkrus\b|\bkopper?\b|tallerken|madkasse|drikkedunk|sutteflaske|bestik|grydeske|skærebræt|melaminkop/.test(t)) return 'home';
+  return 'food';
+}
+
+module.exports = { id: 'fvst', category, fetchRecalls, enrich, parse, articleText };

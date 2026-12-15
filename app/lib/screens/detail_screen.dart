@@ -36,7 +36,7 @@ class _DetailScreenState extends State<DetailScreen> {
       final r = await widget.api.recall(widget.recallId);
       if (mounted) setState(() => _recall = r);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = e.toString() == '404' ? 'Tilbagekaldelsen findes ikke længere' : e.toString());
     }
   }
 
@@ -171,26 +171,34 @@ class _DetailScreenState extends State<DetailScreen> {
                       ]),
                     ),
                   ],
-                  if (r.bestBefore.isNotEmpty) ...[
+                  if (r.facts.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Icon(Icons.event, color: theme.colorScheme.onPrimaryContainer),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('Bedst før', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onPrimaryContainer)),
-                            const SizedBox(height: 2),
-                            SelectableText(r.bestBefore.join('\n'),
-                                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: theme.colorScheme.onPrimaryContainer)),
-                          ]),
-                        ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Tjek dit produkt',
+                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: theme.colorScheme.onPrimaryContainer)),
+                        const SizedBox(height: 8),
+                        for (final f in r.facts)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Icon(factIcon(f.label), size: 20, color: theme.colorScheme.onPrimaryContainer),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(f.label, style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onPrimaryContainer)),
+                                  SelectableText(f.value,
+                                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.onPrimaryContainer)),
+                                ]),
+                              ),
+                            ]),
+                          ),
                       ]),
                     ),
                   ],
@@ -203,14 +211,6 @@ class _DetailScreenState extends State<DetailScreen> {
                     Text(sec.title, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
                     SelectableText(sec.text, style: theme.textTheme.bodyLarge?.copyWith(height: 1.4)),
-                  ],
-                  if (r.barcodes.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    Row(children: [
-                      const Icon(Icons.barcode_reader, size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(child: SelectableText('Stregkode: ${r.barcodes.join(', ')}')),
-                    ]),
                   ],
                   if (r.sections.isEmpty && r.details != null && r.details != r.description) ...[
                     const SizedBox(height: 20),
