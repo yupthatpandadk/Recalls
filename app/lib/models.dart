@@ -64,7 +64,11 @@ class Recall {
     }
     bool has(String l) => out.any((f) => f.label == l);
     final bb = (j['bestBefore'] is List) ? (j['bestBefore'] as List).join(', ') : '';
-    if (bb.isNotEmpty && !has('Bedst før')) out.insert(0, RecallFact('Bedst før', bb));
+    if (bb.isNotEmpty) {
+      // dd/mm/yyyy instead of the source's own wording ("19. december 2026 og 20. december 2026")
+      out.removeWhere((f) => f.label == 'Bedst før');
+      out.insert(0, RecallFact('Bedst før', bb));
+    }
     final bc = (j['barcodes'] is List) ? (j['barcodes'] as List).join(', ') : '';
     if (bc.isNotEmpty && !has('Stregkode')) out.add(RecallFact('Stregkode', bc));
     // the most useful first

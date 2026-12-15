@@ -27,7 +27,8 @@ async function runSource(src, store) {
     r.category = src.category ? src.category(r) : categorize(r, r.defaultCategory || 'other');
     delete r.defaultCategory;
     if (!r.facts && r.details) r.facts = extractFacts(r.details);
-    if (r.facts && r.bestBefore?.length && !r.facts.some(f => f.label === 'Bedst før')) {
+    if (r.facts && r.bestBefore?.length) {
+      r.facts = r.facts.filter(f => f.label !== 'Bedst før');
       r.facts.unshift({ label: 'Bedst før', value: r.bestBefore.join(', ') });
     }
     r.images = r.images?.length ? r.images : (r.imageUrl ? [r.imageUrl] : []);
